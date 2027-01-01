@@ -79,6 +79,7 @@ export function collide(minx, maxx, minz, maxz, top) {
 }
 /** Collider from a group-local box (supports groups rotated by multiples of 90deg). */
 export function collideLocal(g, cx, cz, w, d, top) {
+  g.updateWorldMatrix(true, false);
   const p = new THREE.Vector3(cx, 0, cz).applyMatrix4(g.matrixWorld);
   const rot = Math.round(g.rotation.y / (Math.PI / 2)) % 2 !== 0;
   const hw = (rot ? d : w) / 2, hd = (rot ? w : d) / 2;

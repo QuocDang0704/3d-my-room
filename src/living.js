@@ -189,9 +189,9 @@ export function buildLiving() {
   collide(-0.65, -0.25, 1.25, 1.65, 1.0);
 
   // ----- Plants -----
-  const p1 = plant(scene, 3.95, 4.5, 'fig', 1.1, 3);
+  const p1 = plant(scene, 3.05, 4.5, 'fig', 1.1, 3);
   pick(p1, [0.8, 2, 0.8], [0, 1.0, 0], 'Chăm sóc cây cảnh', () => toast('🌿 Cây bàng Singapore: ưa sáng, tưới nước mỗi tuần.'));
-  collide(3.65, 4.25, 4.2, 4.8, 0.45);
+  collide(2.75, 3.35, 4.2, 4.8, 0.45);
   const p2 = plant(scene, -0.5, 4.55, 'olive', 1.0, 6);
   pick(p2, [0.9, 2, 0.9], [0, 1.0, 0], 'Chăm sóc cây ô liu', () => toast('🫒 Cây ô liu trong chậu gốm đen.'));
   collide(-0.8, -0.2, 4.25, 4.85, 0.45);

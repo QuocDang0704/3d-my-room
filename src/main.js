@@ -11,6 +11,7 @@ import { buildWardrobe } from './wardrobe.js';
 import { buildDecor } from './decor.js';
 import { createPlayer } from './player.js';
 import { music } from './audio.js';
+import { createPerf, runSelfTest } from './diagnostics.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -145,6 +146,19 @@ async function boot() {
     window.__room.go(x, z, yaw, pitch || 0, y || 0);
   }
   if (params.has('shot')) window.__room.start();
+  if (params.has('test')) runSelfTest(window.__room);
+
+  const downgrade = () => {
+    const order = ['high', 'mid', 'low'];
+    const i = order.indexOf(settings.quality);
+    if (i >= 0 && i < order.length - 1) {
+      settings.quality = order[i + 1];
+      $('s-quality').value = settings.quality;
+      applyQuality();
+      hooks.toast('⚙️ Máy chậm: tự hạ chất lượng xuống ' + (settings.quality === 'low' ? 'Thấp' : 'Trung bình'));
+    }
+  };
+  const perf = createPerf(renderer, downgrade);
 
   const clock = new THREE.Clock();
   function loop() {
@@ -162,6 +176,7 @@ async function boot() {
       } else { promptEl.classList.remove('show'); crosshair.classList.remove('active'); }
     } else promptEl.classList.remove('show');
     renderer.render(scene, camera);
+    perf.tick(dt);
   }
   loop();
 }

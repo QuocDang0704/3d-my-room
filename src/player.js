@@ -47,9 +47,29 @@ export function createPlayer(camera, canvas, settings) {
   function groundAt(x, z, y) {
     let g = 0;
     for (const c of colliders) {
-      if (c.top <= y + 0.08 && c.top > g && x > c.minx && x < c.maxx && z > c.minz && z < c.maxz) g = c.top;
+      if (c.top <= y + 0.08 && c.top > g && x > c.minx - R && x < c.maxx + R && z > c.minz - R && z < c.maxz + R) g = c.top;
     }
     return g;
+  }
+
+  // If the body ended up inside a collider's margin (e.g. fell off a ledge), slide it out along the shortest axis.
+  function pushOut() {
+    for (let it = 0; it < 3; it++) {
+      let moved = false;
+      for (const c of colliders) {
+        if (p.y >= c.top - 0.05) continue;
+        const l = c.minx - R, r = c.maxx + R, t = c.minz - R, b = c.maxz + R;
+        if (p.x <= l || p.x >= r || p.z <= t || p.z >= b) continue;
+        const d = [p.x - l, r - p.x, p.z - t, b - p.z];
+        const m = Math.min(...d);
+        const e = 0.002;
+        if (m === d[0]) p.x = l - e; else if (m === d[1]) p.x = r + e; else if (m === d[2]) p.z = t - e; else p.z = b + e;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    p.x = Math.max(-ROOM.hx + R, Math.min(ROOM.hx - R, p.x));
+    p.z = Math.min(ROOM.hz - R, Math.max(-ROOM.hz + 0.5, p.z));
   }
 
   function update(dt) {
@@ -81,6 +101,7 @@ export function createPlayer(camera, canvas, settings) {
       p.y += p.vy * dt;
       const g = groundAt(p.x, p.z, prevY);
       if (p.y <= g) { p.y = g; p.vy = 0; p.onGround = true; } else p.onGround = false;
+      pushOut();
 
       const moving = Math.hypot(p.vx, p.vz);
       if (p.onGround && settings.bob) p.bob += moving * dt * 5.2;
@@ -105,6 +126,7 @@ export function createPlayer(camera, canvas, settings) {
       if (o) { found = o; break; }
     }
     focused = found;
+    p.focus = found;
     return found ? found.userData.interact.label() : null;
   }
 
