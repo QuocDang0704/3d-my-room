@@ -67,9 +67,9 @@ function woodFn({ light, dark, rows, joints, seed, vertical, grooveW = 0.012, ri
     const pores = fbm(u, v, 1, 600, 2, seed + 91);
     let f = g;
     if (ring) f = 0.5 + 0.5 * Math.sin((ov * ring + fbm(ou, ov, 2, 6, 3, seed + 5) * 4) * Math.PI * 2);
-    const t = clamp(f * 1.15 - 0.1 + (tone - 0.5) * 0.35);
+    const t = clamp(f * 1.15 - 0.1 + (tone - 0.5) * 0.55);
     let col = [mix(light[0], dark[0], t), mix(light[1], dark[1], t), mix(light[2], dark[2], t)];
-    const k = 0.93 + tone * 0.14 - pores * 0.07;
+    const k = 0.9 + tone * 0.2 - pores * 0.07;
     col = col.map((c) => c * k);
     let h = 0.55 + g * 0.25 - pores * 0.1;
     let ro = 0.5 + g * 0.2;
@@ -205,7 +205,7 @@ export const T = {};
 
 export async function initTextures(progress = () => {}) {
   const steps = [
-    ['oak', () => build(1024, woodFn({ light: [0.78, 0.62, 0.44], dark: [0.56, 0.4, 0.26], rows: 8, joints: true, seed: 3 }))],
+    ['oak', () => build(1024, woodFn({ light: [0.72, 0.6, 0.47], dark: [0.47, 0.37, 0.28], rows: 8, joints: true, seed: 3 }))],
     ['walnut', () => build(512, woodFn({ light: [0.36, 0.23, 0.14], dark: [0.2, 0.12, 0.07], rows: 2, joints: false, seed: 8, ring: 3, grooveW: 0.002 }))],
     ['slats', () => build(512, woodFn({ light: [0.4, 0.26, 0.16], dark: [0.2, 0.12, 0.07], rows: 8, joints: false, seed: 14, vertical: true, grooveW: 0.1 }))],
     ['marble', () => build(1024, marbleFn())],

@@ -54,8 +54,8 @@ export function initMaterials() {
   M.marble = new THREE.MeshPhysicalMaterial({ map: T.marble.map, roughnessMap: T.marble.rough, bumpMap: T.marble.bump, bumpScale: 0.2, roughness: 1, clearcoat: 0.4, clearcoatRoughness: 0.15 });
   M.marble.userData.tile = 1.2;
   M.stone = std(T.stone, { color: 0xffffff }, 1.6, 4);
-  M.plaster = std(T.plaster, {}, 2, 0.6);
-  M.ceiling = std(T.plaster, { color: 0xf3efe8 }, 2, 0.4);
+  M.plaster = std(T.plaster, { color: 0xfff1de }, 2, 0.6);
+  M.ceiling = std(T.plaster, { color: 0xfaf3e8 }, 2, 0.4);
   M.grass = std(T.grass, {}, 5, 1);
   M.brushed = std(T.brushed, { metalness: 1, color: 0xcfcfcf }, 0.6, 0.6);
   M.brass = std(T.brushed, { metalness: 1, color: 0xc9a25a, roughness: 1 }, 0.6, 0.4);

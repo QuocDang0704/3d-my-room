@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, ROOM, box, plane, group, cyl, rbox, scaleUV, interactive, pick, toast, updaters, collide } from './core.js';
+import { scene, hooks, ROOM, box, plane, group, cyl, rbox, scaleUV, interactive, pick, toast, updaters, collide } from './core.js';
 import { M, solid, emissive } from './materials.js';
 
 const { hx, hz, h } = ROOM;
@@ -10,6 +10,7 @@ export function lampToggle(name, lights, mats, onIntensity, onEmissive) {
   const lamp = { name, on: true, lights, mats, onIntensity, onEmissive };
   lamp.set = (on) => {
     lamp.on = on;
+    hooks.lampChanged();
     lights.forEach((l, i) => (l.intensity = on ? onIntensity[i] ?? onIntensity[0] : 0));
     mats.forEach((m) => {
       if (m.isMeshBasicMaterial) m.color.copy(on ? m.userData.onColor : m.userData.offColor);

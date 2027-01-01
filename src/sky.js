@@ -194,36 +194,76 @@ export function createGarden() {
   rim.rotation.x = -Math.PI / 2; rim.position.set(-16, -0.21, -24);
   out.add(rim);
 
-  // Trees: merged foliage geometry variants + instancing
+  // Trees: alpha-tested leaf-card crowns, drawn procedurally
   const rr = rand(11);
-  const variants = [];
-  for (let v = 0; v < 3; v++) {
-    const parts = [];
-    const blobs = 7 + v * 2;
-    for (let b = 0; b < blobs; b++) {
-      const g0 = new THREE.IcosahedronGeometry(1, 3); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); const g = mergeVertices(g0);
-      const p = g.attributes.position;
-      const cx = (rr() - 0.5) * 1.8, cy = 2.2 + rr() * 2.2 + b * 0.12, cz = (rr() - 0.5) * 1.8;
-      const rad = 0.9 + rr() * 0.7;
-      const seed = rr() * 100;
-      const colors = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        const n = 1 + 0.28 * Math.sin(x * 4 + seed) * Math.sin(y * 5 + seed * 1.3) * Math.sin(z * 4.5 - seed) + 0.1 * Math.sin(x * 11 + y * 9 + seed);
-        p.setXYZ(i, cx + x * rad * n, cy + y * rad * 0.85 * n, cz + z * rad * n);
-        const shade = 0.55 + 0.45 * THREE.MathUtils.clamp((y + 1) / 2, 0, 1) + (Math.sin(x * 20 + seed) * 0.06);
-        colors[i * 3] = (0.07 + v * 0.02) * shade * 1.2; colors[i * 3 + 1] = (0.19 + v * 0.02) * shade * 1.2; colors[i * 3 + 2] = 0.05 * shade * 1.2;
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      parts.push(g);
+  const leafTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    const r0 = rand(99);
+    for (let i = 0; i < 190; i++) {
+      const a = r0() * 6.283, rad = Math.sqrt(r0()) * 108;
+      const x = 128 + Math.cos(a) * rad, y = 128 + Math.sin(a) * rad * 0.92;
+      const l = 22 + (1 - y / 256) * 24 + r0() * 14;
+      ctx.fillStyle = `hsl(${88 + r0() * 30}, ${36 + r0() * 20}%, ${l}%)`;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(r0() * 6.283);
+      ctx.beginPath(); ctx.ellipse(0, 0, 10 + r0() * 6, 4.5 + r0() * 3, 0, 0, 7); ctx.fill();
+      ctx.restore();
     }
-    const foliage = mergeGeometries(parts);
-    foliage.computeVertexNormals();
-    const trunk = new THREE.CylinderGeometry(0.12, 0.22, 3.2, 10);
-    trunk.translate(0, 1.6, 0);
-    variants.push({ foliage, trunk });
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  })();
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, alphaTest: 0.35, alphaToCoverage: true });
+  const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
+  function crown(seed, lobes, tint) {
+    const r = rand(seed);
+    const pos = [], nor = [], uv = [], col = [], idx = [];
+    const lc = [[0, 4.4, 0, 1.9]];
+    for (let l = 1; l < lobes; l++) lc.push([(r() - 0.5) * 2.6, 3.1 + r() * 2.0, (r() - 0.5) * 2.6, 1.2 + r() * 0.5]);
+    lc.forEach(([cx, cy, cz, R], li) => {
+      const n = li === 0 ? 80 : 40;
+      for (let q = 0; q < n; q++) {
+        let dx, dy, dz, len;
+        do { dx = r() * 2 - 1; dy = r() * 2 - 1; dz = r() * 2 - 1; len = dx * dx + dy * dy + dz * dz; } while (len > 1 || len < 0.08);
+        const c = new THREE.Vector3(cx + dx * R * 1.15, cy + dy * R * 0.85, cz + dz * R * 1.15);
+        const half = (0.95 + r() * 0.7) / 2;
+        const axis = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
+        const u0 = new THREE.Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? UP : RIGHT).normalize();
+        const v0 = new THREE.Vector3().crossVectors(axis, u0);
+        const ang = r() * 6.283;
+        const u = u0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(v0, Math.sin(ang)).multiplyScalar(half);
+        const v = new THREE.Vector3().crossVectors(axis, u).normalize().multiplyScalar(half);
+        const nm = new THREE.Vector3(dx, dy * 0.8 + 0.25, dz).normalize();
+        const shade = 0.5 + 0.5 * THREE.MathUtils.clamp((dy + 1) / 2, 0, 1);
+        const k = shade * (0.85 + r() * 0.3);
+        [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].forEach(([su, sv, tu, tv]) => {
+          pos.push(c.x + u.x * su + v.x * sv, c.y + u.y * su + v.y * sv, c.z + u.z * su + v.z * sv);
+          nor.push(nm.x, nm.y, nm.z); uv.push(tu, tv);
+          col.push(k * tint[0], k * tint[1], k * tint[2]);
+        });
+        const o = pos.length / 3 - 4;
+        idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    return g;
   }
-  const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  function trunkGeo() {
+    const parts = [];
+    const t = new THREE.CylinderGeometry(0.1, 0.22, 3.8, 8); t.translate(0, 1.9, 0); parts.push(t);
+    [[0.7, 3.0, 0.9], [-0.6, 3.4, -0.5]].forEach(([rz, y, ry]) => {
+      const b = new THREE.CylinderGeometry(0.035, 0.09, 1.7, 6);
+      b.translate(0, 0.85, 0); b.rotateZ(rz); b.rotateY(ry); b.translate(0, y, 0); parts.push(b);
+    });
+    return mergeGeometries(parts);
+  }
+  const variants = [[1, 3, [1.0, 1.0, 0.95]], [2, 4, [0.92, 1.05, 0.88]], [3, 3, [1.1, 1.02, 0.8]]].map(([s, l, tint]) => ({ foliage: crown(s * 17, l, tint), trunk: trunkGeo() }));
   const trunkMat = solid(0x4a3a2c, 1);
   const placed = [];
   for (let v = 0; v < 3; v++) {
@@ -253,7 +293,6 @@ export function createGarden() {
     const t = new THREE.Mesh(variants[v].trunk, trunkMat);
     [f, t].forEach((o) => { o.position.set(x, -0.3, z); o.scale.setScalar(sc); o.castShadow = true; out.add(o); });
   });
-
   // Shrubs and flower beds
   const bushGeo = mergeVertices((() => { const g0 = new THREE.IcosahedronGeometry(1, 3); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); return g0; })());
   const bp = bushGeo.attributes.position;
@@ -270,8 +309,8 @@ export function createGarden() {
     const sc = 0.4 + rr() * 0.7;
     m4.compose(new THREE.Vector3(x, -0.25 + sc * 0.3, z), new THREE.Quaternion(), new THREE.Vector3(sc * 1.3, sc, sc * 1.3));
     bushes.setMatrixAt(i, m4);
-    const flower = rr() < 0.3;
-    c.setHSL(flower ? [0.0, 0.08, 0.85, 0.12][i % 4] : 0.28 + rr() * 0.05, flower ? 0.5 : 0.45, flower ? 0.6 : 0.11 + rr() * 0.06);
+    const flower = rr() < 0.14;
+    c.setHSL(flower ? [0.0, 0.08, 0.85, 0.12][i % 4] : 0.28 + rr() * 0.05, flower ? 0.6 : 0.45, flower ? 0.52 : 0.11 + rr() * 0.06);
     bushes.setColorAt(i, c);
   }
   bushes.castShadow = true;

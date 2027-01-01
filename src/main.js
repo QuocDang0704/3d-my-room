@@ -12,6 +12,7 @@ import { buildDecor } from './decor.js';
 import { createPlayer } from './player.js';
 import { music } from './audio.js';
 import { createPerf, runSelfTest } from './diagnostics.js';
+import { createPost, createGlassReflection } from './post.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -24,6 +25,7 @@ const defaults = { hour: 15.5, sens: 1, fov: 72, exp: 1, vol: 0.5, quality: 'mid
 let settings = { ...defaults };
 try { settings = { ...defaults, ...JSON.parse(localStorage.getItem('room-settings') || '{}') }; } catch { /* ignore */ }
 if (params.has('hour')) settings.hour = parseFloat(params.get('hour'));
+if (params.has('q')) settings.quality = params.get('q');
 const save = () => { try { localStorage.setItem('room-settings', JSON.stringify(settings)); } catch { /* ignore */ } };
 
 // ---------- Renderer ----------
@@ -33,27 +35,30 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.06, 2500);
+const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.1, 2500);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
 const QUALITY = {
-  low: { pr: 0.75, shadow: 1024 },
-  mid: { pr: 1, shadow: 2048 },
-  high: { pr: Math.min(devicePixelRatio, 2), shadow: 4096 },
+  low: { pr: 0.75, shadow: 1024, post: false },
+  mid: { pr: 1, shadow: 2048, post: true, ao: true, aoScale: 0.5, samples: 10, bloom: true },
+  high: { pr: Math.min(devicePixelRatio, 2), shadow: 4096, post: true, ao: true, aoScale: 0.85, samples: 16, bloom: true },
 };
-let sky, wardrobe;
+let sky, wardrobe, post, glassRefl;
 function applyQuality() {
   const q = QUALITY[settings.quality] || QUALITY.mid;
   renderer.setPixelRatio(q.pr);
+  if (post && q.post) post.setQuality({ ao: q.ao && params.get('ao') !== '0', aoScale: q.aoScale, samples: q.samples, bloomOn: q.bloom });
   resize();
   sky?.setShadowSize(q.shadow);
   wardrobe?.setMirror(settings.mirror && settings.quality !== 'low');
+  glassRefl?.setAllowed(settings.mirror && settings.quality !== 'low');
 }
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  post?.resize(innerWidth, innerHeight, renderer.getPixelRatio());
 }
 addEventListener('resize', resize);
 
@@ -67,6 +72,11 @@ hooks.toast = (msg) => {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
 };
 const promptEl = $('prompt'), crosshair = $('crosshair');
+
+function applyHour(v, immediate = false) {
+  const r = sky.setHour(v, immediate);
+  glassRefl?.setNight(r.day < 0.4);
+}
 
 // ---------- Settings UI ----------
 function bindUI() {
@@ -84,7 +94,7 @@ function bindUI() {
     if (out) out.textContent = fmt ? fmt(settings[key]) : '';
   };
   const hh = (v) => `${String(Math.floor(v) % 24).padStart(2, '0')}:${v % 1 ? String(Math.round((v % 1) * 60)).padStart(2, '0') : '00'}`;
-  bind('s-hour', 'hour', hh, (v) => sky?.setHour(v));
+  bind('s-hour', 'hour', hh, (v) => { if (sky) applyHour(v); });
   bind('s-sens', 'sens');
   bind('s-fov', 'fov', null, (v) => { camera.fov = v; camera.updateProjectionMatrix(); });
   bind('s-exp', 'exp', null, (v) => { renderer.toneMappingExposure = v; });
@@ -117,7 +127,9 @@ async function boot() {
   renderer.toneMappingExposure = settings.exp;
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   music.setVolume(settings.vol);
-  sky.setHour(settings.hour, true);
+  post = createPost(renderer, scene, camera);
+  glassRefl = createGlassReflection(scene);
+  applyHour(settings.hour, true);
   applyQuality();
 
   const player = createPlayer(camera, canvas, settings);
@@ -175,7 +187,7 @@ async function boot() {
         promptEl.classList.add('show'); crosshair.classList.add('active');
       } else { promptEl.classList.remove('show'); crosshair.classList.remove('active'); }
     } else promptEl.classList.remove('show');
-    renderer.render(scene, camera);
+    if (QUALITY[settings.quality]?.post) post.render(dt); else renderer.render(scene, camera);
     perf.tick(dt);
   }
   loop();

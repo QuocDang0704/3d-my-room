@@ -7,7 +7,7 @@ export const scene = new THREE.Scene();
 export const colliders = [];
 export const pickables = [];
 export const updaters = [];
-export const hooks = { toast: () => {} };
+export const hooks = { toast: () => {}, lampChanged: () => {} };
 export const toast = (m) => hooks.toast(m);
 
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });

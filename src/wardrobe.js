@@ -6,6 +6,26 @@ import { M, solid, fabric, leather, rug } from './materials.js';
 import { lampToggle } from './shell.js';
 import { vase } from './props.js';
 
+// HDR-safe mirror shader: the default Reflector shader uses an overlay blend that breaks above 1.0.
+const MirrorShader = {
+  name: 'MirrorShader',
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 color;
+    uniform sampler2D tDiffuse;
+    varying vec4 vUv;
+    void main() {
+      vec3 base = max(texture2DProj(tDiffuse, vUv).rgb, vec3(0.0));
+      gl_FragColor = vec4(min(base * color, vec3(60.0)), 1.0);
+    }`,
+};
 const { hx, hz } = ROOM;
 const H = 3.62;
 const CLOTH = [0xf1ede4, 0x1f2a38, 0xcfc6b4, 0x3d3a37, 0x7b8a8c, 0xa27a5c, 0xe6dfd0, 0x2b3c33, 0x8c6b5a, 0xb9b6ae, 0x5a6577, 0xd8c9ad];
@@ -169,7 +189,7 @@ export function buildWardrobe(renderer) {
   const mir = group(scene, mx, my, hz - 0.03, Math.PI);
   box(mir, mw + 0.1, mh + 0.1, 0.04, M.brass, 0, 0, -0.015);
   const refl = new Reflector(new THREE.PlaneGeometry(mw, mh), {
-    clipBias: 0.003, textureWidth: 512, textureHeight: 1024, color: 0xd5d5d5,
+    clipBias: 0.003, textureWidth: 512, textureHeight: 1024, color: 0xd5d5d5, shader: MirrorShader,
   });
   refl.position.z = 0.012;
   mir.add(refl);
